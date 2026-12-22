@@ -1,0 +1,96 @@
+#include <iostream>
+#include <iomanip>
+#include <cmath>
+#include <cstdlib>
+using namespace std;
+
+const double EPS = 1e-9;
+
+// Вывод сообщения об ошибке и завершение программы
+void error(const char* msg) {
+    cout << "\nОшибка: " << msg << "\n";
+    exit(1);
+}
+
+// Ввод числа с проверкой корректности и диапазона
+double chislo(double minVal, double maxVal) {
+    double v;
+    if (!(cin >> v) || !isfinite(v)) error("Введите число");
+    if (v < minVal || v > maxVal) error("Число вне допустимого диапазона");
+    return v;
+}
+
+// Расчет чистой приведенной стоимости (NPV) за срок проекта
+double calcNPV(double inv, double cf, double rate, int years) {
+    double pv = 0.0;
+    double factor = 1.0;
+    for (int t = 1; t <= years; t++) {
+        factor *= (1.0 + rate);
+        pv += cf / factor;
+    }
+    return pv - inv;
+}
+
+// Расчет дисконтированного срока окупаемости (в годах), -1 если не окупается
+double calcDPP(double inv, double cf, double rate) {
+    if (cf <= EPS) return -1.0;
+    if (rate <= EPS) return inv / cf;
+    double ratio = (inv * rate) / cf;
+    if (ratio >= 1.0 - EPS) return -1.0;
+    return -log(1.0 - ratio) / log(1.0 + rate);
+}
+
+int main() {
+    system("chcp 65001 > nul");
+
+    cout << "Начальные инвестиции (0.01..1e12): ";
+    double inv = chislo(0.01, 1e12);
+
+    cout << "Годовой денежный поток (0..1e12): ";
+    double cf = chislo(0.0, 1e12);
+
+    cout << "Ставка дисконтирования в % (0..100): ";
+    double ratePct = chislo(0.0, 100.0);
+
+    cout << "Срок проекта в годах (1..100): ";
+    double yearsRaw = chislo(1.0, 100.0);
+    int years = (int)yearsRaw;
+    if (yearsRaw != years) error("Срок проекта должен быть целым числом");
+
+    double rate = ratePct / 100.0;
+
+    // 1. Простой срок окупаемости
+    double pp = (cf > EPS) ? (inv / cf) : -1.0;
+
+    // 2. Дисконтированный срок окупаемости
+    double dpp = calcDPP(inv, cf, rate);
+
+    // 3. Чистая приведенная стоимость (NPV)
+    double npv = calcNPV(inv, cf, rate, years);
+
+    // 4. Вывод результатов с точностью до двух знаков
+    cout << fixed << setprecision(2);
+    if (pp >= 0.0)
+        cout << "\nСрок окупаемости: " << pp << " лет\n";
+    else
+        cout << "\nСрок окупаемости: не окупается\n";
+
+    if (dpp >= 0.0)
+        cout << "Дисконтированный срок: " << dpp << " лет\n";
+    else
+        cout << "Дисконтированный срок: не окупается\n";
+
+    cout << "NPV: " << npv << "\n";
+
+    // 5. Анализ инвестиционной привлекательности
+    cout << "Инвестиционная привлекательность: ";
+    if (npv > EPS) {
+        cout << "проект привлекателен (NPV > 0)\n";
+    } else if (fabs(npv) <= EPS) {
+        cout << "проект в точке безубыточности (NPV = 0)\n";
+    } else {
+        cout << "проект непривлекателен (NPV < 0)\n";
+    }
+
+    return 0;
+}
